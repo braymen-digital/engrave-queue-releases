@@ -1,6 +1,7 @@
 # Manual release path: push a branch named incoming/vX.Y.Z containing incoming/ with
 #   EngraveQueue-Setup.exe, EngraveQueue-linux-x64.tar.gz, SHA256SUMS.txt and notes.md
-# This publishes them as release vX.Y.Z (after checking the checksums) and deletes the branch.
+# It checks the checksums, installs/updates/uninstalls the Windows installer on a real Windows machine,
+# then publishes them as release vX.Y.Z and deletes the branch.
 # Normal releases come from the private source repo's workflow instead.
 name: Publish incoming release
 
@@ -12,7 +13,42 @@ permissions:
   contents: write
 
 jobs:
+  windows-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install, open, update in place, uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ github.ref_name }}'.Replace('incoming/v', '')
+          $setup = Resolve-Path incoming\EngraveQueue-Setup.exe
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Engrave Queue'
+          $exe = Join-Path $dir 'EngraveQueue.exe'
+          function Run($file, $arguments, $seconds = 120) {
+            $p = Start-Process $file -ArgumentList $arguments -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+            if (-not $p.WaitForExit($seconds * 1000)) { $p.Kill(); throw "$file $arguments took too long" }
+            Get-Content out.txt, err.txt -ErrorAction SilentlyContinue | Write-Host
+            return $p.ExitCode
+          }
+          Start-Process $setup -ArgumentList '/S' -Wait
+          if (-not (Test-Path $exe)) { throw 'Not installed' }
+          if ((Run $exe '--version') -ne 0 -or (Get-Content out.txt) -ne $version) { throw 'Wrong version' }
+          if ((Run $exe '--smoke-test') -ne 0) { throw 'Smoke test failed' }
+          $app = Start-Process $exe -PassThru; Start-Sleep 8
+          $installer = Start-Process $setup -ArgumentList '/S', '/UPDATE', "/PID=$($app.Id)" -PassThru
+          Start-Sleep 2; Stop-Process -Id $app.Id -Force
+          if (-not $installer.WaitForExit(120000)) { throw 'Update took too long' }
+          Start-Sleep 5
+          $again = Get-CimInstance Win32_Process -Filter "Name = 'EngraveQueue.exe'" | Where-Object { $_.CommandLine -like '*--updated*' }
+          if (-not $again) { throw 'Did not restart after updating' }
+          $again | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          Start-Process (Join-Path $dir 'Uninstall Engrave Queue.exe') -ArgumentList '/S' -Wait; Start-Sleep 5
+          if (Test-Path $exe) { throw 'Uninstall left the program' }
+          Write-Host 'Windows checks passed'
+
   publish:
+    needs: windows-check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
