@@ -1,0 +1,29 @@
+# Manual release path: push a branch named incoming/vX.Y.Z containing incoming/ with
+#   EngraveQueue-Setup.exe, EngraveQueue-linux-x64.tar.gz, SHA256SUMS.txt and notes.md
+# This publishes them as release vX.Y.Z (after checking the checksums) and deletes the branch.
+# Normal releases come from the private source repo's workflow instead.
+name: Publish incoming release
+
+on:
+  push:
+    branches: ['incoming/**']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME#incoming/}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Branch must be incoming/vX.Y.Z"; exit 1; }
+          cd incoming
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$tag" EngraveQueue-Setup.exe EngraveQueue-linux-x64.tar.gz SHA256SUMS.txt \
+            --title "Engrave Queue ${tag#v}" --notes-file notes.md --target main --latest
+          git push origin --delete "$GITHUB_REF_NAME"

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Engrave Queue</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f3ee;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#24211e}
+  .card{background:#fff;border:1px solid #e8e2d9;border-radius:18px;padding:44px 48px;max-width:500px;margin:24px;box-shadow:0 10px 30px rgba(36,33,30,.06)}
+  h1{font-size:26px;margin:0 0 6px}
+  p{margin:0 0 14px;color:#5f5852}
+  a.btn{display:inline-block;margin:8px 0 18px;padding:13px 24px;border-radius:12px;background:#24211e;color:#fff;text-decoration:none;font-weight:600}
+  small{color:#9a918a}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Engrave Queue</h1>
+  <p id="lead">Turns Spencer &amp; Stone's frame orders into LightBurn files. It runs on your computer, not in Shopify.</p>
+  <p>Open Engrave Queue and press <strong>Sign in with Shopify</strong>. Don't have it yet? Download it here:</p>
+  <a class="btn" href="https://github.com/braymen-digital/engrave-queue-releases/releases/latest/download/EngraveQueue-Setup.exe">Download for Windows</a>
+  <p><small>Made by Braymen Digital · <a href="https://github.com/braymen-digital/engrave-queue-releases/releases">All downloads</a></small></p>
+</div>
+<script>
+  // After installing from Shopify, the store is sent here with ?shop=… in the address.
+  if (/[?&]shop=/.test(location.search)) document.getElementById("lead").textContent = "Engrave Queue is now connected to your store in Shopify. Finish in the app on your computer.";
+</script>
+</body>
+</html>
